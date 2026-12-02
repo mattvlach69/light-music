@@ -4,10 +4,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.SealedLightContext
 import com.thelightphone.sdk.ui.LightBarButton
@@ -91,6 +87,25 @@ object PhoneSync {
             c.disconnect()
             f("sync-token.txt").writeText(cookie)
             _connected.value = true
+        }
+    }
+
+    /** Sign in, then sync. Progress and problems go to [status], which every screen shows. */
+    fun connectAndSync(context: SealedLightContext, password: String) {
+        init(context)
+        _busy.value = true
+        _status.value = "Connecting…"
+        io.launch {
+            val r = connect(password)
+            _busy.value = false
+            r.onSuccess { sync(context) }
+                .onFailure { e ->
+                    _status.value = when (e) {
+                        is java.net.UnknownHostException -> "No internet. Check Wi-Fi and try again."
+                        is java.net.SocketTimeoutException -> "The connection timed out. Try again."
+                        else -> e.message?.takeIf { it.isNotBlank() } ?: "Couldn't connect (${e.javaClass.simpleName})."
+                    }
+                }
         }
     }
 
@@ -179,7 +194,7 @@ object PhoneSync {
                 disconnect()
                 _status.value = "The password changed. Connect again."
             } catch (e: Exception) {
-                _status.value = "Couldn't sync. Check the connection and try again."
+                _status.value = "Couldn't sync: " + (e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName)
             } finally {
                 _busy.value = false
             }
@@ -200,9 +215,6 @@ class SyncScreen(host: SealedLightActivity) : MusicScreen(host) {
         val busy by PhoneSync.busy.collectAsState()
         val connected by PhoneSync.connected.collectAsState()
         val albums by PhoneSync.albums.collectAsState()
-        var error by remember { mutableStateOf<String?>(null) }
-        var signingIn by remember { mutableStateOf(false) }
-        val scope = rememberCoroutineScope()
 
         Frame(
             "From computer",
@@ -213,22 +225,13 @@ class SyncScreen(host: SealedLightActivity) : MusicScreen(host) {
         ) {
             RowList {
                 if (!connected) item {
-                    ListRow(if (signingIn) "Connecting…" else "Connect", "Use your music :-) password") {
-                        navigateTo({ NameEditorScreen(it, "music :-) password", submitLabel = "CONNECT", initialCaps = false) }) { pw ->
-                            if (pw != null) {
-                                signingIn = true
-                                error = null
-                                scope.launch {
-                                    PhoneSync.connect(pw)
-                                        .onSuccess { PhoneSync.sync(lightContext) }
-                                        .onFailure { error = it.message ?: "Couldn't connect. Check the connection." }
-                                    signingIn = false
-                                }
-                            }
+                    ListRow(if (busy) "Connecting…" else "Connect", "Use your music :-) password") {
+                        if (!busy) navigateTo({ NameEditorScreen(it, "music :-) password", submitLabel = "CONNECT", initialCaps = false) }) { pw ->
+                            if (!pw.isNullOrEmpty()) PhoneSync.connectAndSync(lightContext, pw)
                         }
                     }
                 }
-                val line = error ?: status
+                val line = status
                 if (line.isNotEmpty()) item { ListRow(line, null, dim = true) {} }
                 if (connected && albums.isEmpty() && !busy) item {
                     ListRow("Nothing sent yet", "Use Send to Phone in music :-) on your computer", dim = true) {}
