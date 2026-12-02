@@ -5,6 +5,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import com.thelightphone.sdk.InitialScreen
 import com.thelightphone.sdk.SealedLightActivity
 import com.thelightphone.sdk.audio.LightQueueItem
@@ -137,7 +138,13 @@ class AlbumsScreen(host: SealedLightActivity, private val artist: String?) : Mus
     @Composable
     override fun Content() {
         val library by Music.library.collectAsState()
-        val albums = artist?.let(library::albumsBy) ?: library.albums
+        // Newest added first: an album counts as added when its newest file landed on the phone.
+        val albums = remember(library, artist) {
+            (artist?.let(library::albumsBy) ?: library.albums)
+                .map { it to (it.tracks.maxOfOrNull { t -> t.file.lastModified() } ?: 0L) }
+                .sortedByDescending { it.second }
+                .map { it.first }
+        }
         Frame(artist ?: "Albums", onBack = { goBack() }) {
             RowList {
                 items(albums) { album ->
