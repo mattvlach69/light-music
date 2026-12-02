@@ -171,18 +171,30 @@ object PhoneSync {
                 gone.forEach { rel -> val file = File(root, rel); file.delete(); pruneEmpty(file.parentFile, root) }
 
                 val todo = want.filter { !File(root, it).isFile }
-                var done = 0
-                var failed = 0
+                // Four songs at a time: most of the wait per song is setting up the download, not the download itself.
+                val ok = java.util.concurrent.atomic.AtomicInteger(0)
+                val bad = java.util.concurrent.atomic.AtomicInteger(0)
+                val locked = java.util.concurrent.atomic.AtomicBoolean(false)
                 var why: String? = null
-                for (rel in todo) {
-                    _status.value = "Downloading ${done + failed + 1} of ${todo.size}…"
-                    try {
-                        download("$SITE/api/phone/file?path=" + URLEncoder.encode(rel, "UTF-8").replace("+", "%20"), File(root, rel))
-                        done++
-                    } catch (e: LockedOut) { throw e } catch (e: Exception) { failed++; why = e.message }
-                    // Keep the manifest current, so a sync cut short never deletes the wrong files.
-                    manifest.writeText((had - gone + want.filter { File(root, it).isFile }).joinToString("\n"))
-                }
+                val lock = Any()
+                val pool = java.util.concurrent.Executors.newFixedThreadPool(4)
+                try {
+                    pool.invokeAll(todo.map { rel -> java.util.concurrent.Callable {
+                        if (locked.get()) return@Callable
+                        try {
+                            download("$SITE/api/phone/file?path=" + URLEncoder.encode(rel, "UTF-8").replace("+", "%20"), File(root, rel))
+                            ok.incrementAndGet()
+                        } catch (e: LockedOut) { locked.set(true) } catch (e: Exception) { bad.incrementAndGet(); synchronized(lock) { why = e.message } }
+                        synchronized(lock) {
+                            _status.value = "Downloading… ${ok.get() + bad.get()} of ${todo.size}"
+                            // Keep the manifest current, so a sync cut short never deletes the wrong files.
+                            manifest.writeText((had - gone + want.filter { File(root, it).isFile }).joinToString("\n"))
+                        }
+                    } })
+                } finally { pool.shutdown() }
+                if (locked.get()) throw LockedOut()
+                val done = ok.get()
+                val failed = bad.get()
                 manifest.writeText(want.filter { File(root, it).isFile }.toSet().plus(had - gone).joinToString("\n"))
 
                 lastSync = System.currentTimeMillis()
