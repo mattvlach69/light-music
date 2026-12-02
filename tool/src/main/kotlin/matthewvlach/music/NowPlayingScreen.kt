@@ -87,12 +87,17 @@ class NowPlayingScreen(host: SealedLightActivity) : MusicScreen(host) {
             LightBarButton.LightIcon(LightIcons.FAST_FORWARD, onClick = { player.skipToNext() }),
         )
 
+        // The album cover for the song playing.
+        val art by produceState<ImageBitmap?>(null, track?.albumKey) {
+            value = track?.let { t -> withContext(Dispatchers.IO) { AlbumArt.load(t) } }
+        }
+
         Frame(
             title = "Now playing",
             onBack = { goBack() },
             right = rightButton,
             bottom = controls,
-            volumeFlash = false, // this screen already has its own volume bar
+            volumeFlash = art != null, // with a cover there's no volume bar, so show the level when the side buttons are pressed
         ) {
             if (item == null) {
                 Message("Nothing playing.")
@@ -102,10 +107,6 @@ class NowPlayingScreen(host: SealedLightActivity) : MusicScreen(host) {
                 Modifier.weight(1f).fillMaxWidth().padding(horizontal = 1.5f.gridUnitsAsDp()),
                 verticalArrangement = Arrangement.Center,
             ) {
-                // The album cover, in colour, while a song plays.
-                val art by produceState<ImageBitmap?>(null, track?.albumKey) {
-                    value = track?.let { t -> withContext(Dispatchers.IO) { AlbumArt.load(t) } }
-                }
                 art?.let { cover ->
                     // The cover takes whatever room is left, so the words and controls below always fit.
                     Box(

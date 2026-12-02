@@ -2,6 +2,14 @@ package com.matthewvlach.music
 
 import android.view.KeyEvent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -55,16 +63,18 @@ fun Frame(
                 center = title?.let { LightTopBarCenter.Text(it) },
                 rightButton = right,
             )
-            Column(Modifier.weight(1f).fillMaxWidth()) { body() }
-            if (volumeFlash) VolumeFlash()
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                Column(Modifier.fillMaxSize()) { body() }
+                if (volumeFlash) VolumeFlash(Modifier.align(Alignment.CenterEnd))
+            }
             if (!bottom.isNullOrEmpty()) LightBottomBar(items = bottom)
         }
     }
 }
 
-/** Shows the volume level for a moment after the volume keys are pressed. */
+/** A slim level meter on the right edge, shown for a moment after the volume keys are pressed. */
 @Composable
-private fun VolumeFlash() {
+private fun VolumeFlash(modifier: Modifier = Modifier) {
     val shownAt by Music.volumeShownAt.collectAsState()
     var visible by remember { mutableStateOf(false) }
     LaunchedEffect(shownAt) {
@@ -74,7 +84,28 @@ private fun VolumeFlash() {
             visible = false
         }
     }
-    if (visible) VolumeBar(Modifier.padding(horizontal = 1.5f.gridUnitsAsDp(), vertical = 1f.gridUnitsAsDp()))
+    val volume = Music.volume ?: return
+    val level by volume.level.collectAsState()
+    if (!visible) return
+    val c = LightThemeTokens.colors
+    val shape = RoundedCornerShape(percent = 50)
+    Box(
+        modifier
+            .padding(end = 1f.gridUnitsAsDp())
+            .width(1.25f.gridUnitsAsDp())
+            .fillMaxHeight(0.55f)
+            .clip(shape)
+            .background(c.background)
+            .border(2.dp, c.content, shape)
+            .padding(4.dp),
+    ) {
+        Box(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                .fillMaxHeight(level.coerceIn(0f, 1f))
+                .clip(shape)
+                .background(c.content),
+        )
+    }
 }
 
 /** "Volume" label and a bar you can drag to set it. */
