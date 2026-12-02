@@ -103,7 +103,7 @@ object PhoneSync {
                     _status.value = when (e) {
                         is java.net.UnknownHostException -> "No internet. Check Wi-Fi and try again."
                         is java.net.SocketTimeoutException -> "The connection timed out. Try again."
-                        else -> e.message?.takeIf { it.isNotBlank() } ?: "Couldn't connect (${e.javaClass.simpleName})."
+                        else -> e.message?.takeIf { it.isNotBlank() } ?: "Couldn't connect. Try again."
                     }
                 }
         }
@@ -194,7 +194,7 @@ object PhoneSync {
                 disconnect()
                 _status.value = "The password changed. Connect again."
             } catch (e: Exception) {
-                _status.value = "Couldn't sync: " + (e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName)
+                _status.value = "Couldn't sync: " + (e.message?.takeIf { it.isNotBlank() } ?: "check Wi-Fi and try again")
             } finally {
                 _busy.value = false
             }
