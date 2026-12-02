@@ -30,6 +30,7 @@ class HomeScreen(host: SealedLightActivity) : MusicScreen(host) {
         Music.refresh(lightContext)
         Podcasts.init(lightContext)
         Audiobooks.refresh(lightContext)
+        PhoneSync.autoSync(lightContext)
     }
 
     @Composable
@@ -40,6 +41,8 @@ class HomeScreen(host: SealedLightActivity) : MusicScreen(host) {
         val hasQueue = rememberHasQueue()
         val shows by Podcasts.shows.collectAsState()
         val books by Audiobooks.books.collectAsState()
+        val syncStatus by PhoneSync.status.collectAsState()
+        val syncAlbums by PhoneSync.albums.collectAsState()
 
         Frame(title = null, onBack = null) {
             val noMusic = !loading && library.tracks.isEmpty()
@@ -71,6 +74,11 @@ class HomeScreen(host: SealedLightActivity) : MusicScreen(host) {
                         ListRow("Songs", if (loading) "Loading…" else plural(library.songs.size, "song")) {
                             navigateTo({ SongsScreen(it, artist = null) })
                         }
+                    }
+                }
+                item {
+                    ListRow("From computer", syncStatus.ifEmpty { if (syncAlbums.isEmpty()) "Albums sent from music :-)" else plural(syncAlbums.size, "album") }) {
+                        navigateTo({ SyncScreen(it) })
                     }
                 }
                 item {
