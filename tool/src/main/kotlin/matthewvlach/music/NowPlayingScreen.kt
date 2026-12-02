@@ -109,7 +109,7 @@ class NowPlayingScreen(host: SealedLightActivity) : MusicScreen(host) {
                 art?.let { cover ->
                     // The cover takes whatever room is left, so the words and controls below always fit.
                     Box(
-                        Modifier.weight(1f).fillMaxWidth().padding(bottom = 1.5f.gridUnitsAsDp()),
+                        Modifier.weight(1f).fillMaxWidth().padding(top = 0.5f.gridUnitsAsDp(), bottom = 1f.gridUnitsAsDp()),
                         contentAlignment = Alignment.Center,
                     ) {
                         Image(
@@ -123,7 +123,7 @@ class NowPlayingScreen(host: SealedLightActivity) : MusicScreen(host) {
                 LightText(
                     text = item.metadata.title.ifBlank { track?.title ?: "Untitled" },
                     variant = LightTextVariant.Heading,
-                    maxLines = if (art != null) 2 else 3,
+                    maxLines = if (art != null) 1 else 3,
                     overflow = TextOverflow.Ellipsis,
                 )
                 LightText(
@@ -178,7 +178,8 @@ class NowPlayingScreen(host: SealedLightActivity) : MusicScreen(host) {
                         monospace = true,
                     )
                 }
-                VolumeBar(Modifier.padding(top = 2f.gridUnitsAsDp()))
+                // With a cover showing, the side buttons handle volume and the cover gets the room.
+                if (art == null) VolumeBar(Modifier.padding(top = 2f.gridUnitsAsDp()))
             }
         }
     }
