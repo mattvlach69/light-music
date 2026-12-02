@@ -58,11 +58,26 @@ fun Frame(
     val colors by LightThemeController.colors.collectAsState()
     LightTheme(colors = colors) {
         Column(Modifier.fillMaxSize().background(LightThemeTokens.colors.background)) {
-            LightTopBar(
-                leftButton = onBack?.let { LightBarButton.LightIcon(LightIcons.BACK, onClick = it) },
-                center = title?.let { LightTopBarCenter.Text(it) },
-                rightButton = right,
-            )
+            // Buttons from the Light top bar; the title sits on the left, after the back arrow.
+            Box(Modifier.fillMaxWidth()) {
+                LightTopBar(
+                    leftButton = onBack?.let { LightBarButton.LightIcon(LightIcons.BACK, onClick = it) },
+                    center = null,
+                    rightButton = right,
+                )
+                if (title != null) LightText(
+                    text = title,
+                    variant = LightTextVariant.Fine,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .padding(
+                            start = (if (onBack != null) 4.25f else 1.5f).gridUnitsAsDp(),
+                            end = (if (right != null) 4.5f else 1.5f).gridUnitsAsDp(),
+                        ),
+                )
+            }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 Column(Modifier.fillMaxSize()) { body() }
                 if (volumeFlash) VolumeFlash(Modifier.align(Alignment.CenterEnd))
