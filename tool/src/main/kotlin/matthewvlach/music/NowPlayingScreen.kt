@@ -1,6 +1,14 @@
 package com.matthewvlach.music
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -92,6 +100,22 @@ class NowPlayingScreen(host: SealedLightActivity) : MusicScreen(host) {
                 Modifier.weight(1f).fillMaxWidth().padding(horizontal = 1.5f.gridUnitsAsDp()),
                 verticalArrangement = Arrangement.Center,
             ) {
+                // The album cover, in colour, while a song plays.
+                val art by produceState<ImageBitmap?>(null, track?.albumKey) {
+                    value = track?.let { t -> withContext(Dispatchers.IO) { AlbumArt.load(t) } }
+                }
+                art?.let { cover ->
+                    Image(
+                        bitmap = cover,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .align(Alignment.CenterHorizontally)
+                            .padding(bottom = 1.5f.gridUnitsAsDp())
+                            .fillMaxWidth(0.72f)
+                            .aspectRatio(1f),
+                    )
+                }
                 LightText(
                     text = item.metadata.title.ifBlank { track?.title ?: "Untitled" },
                     variant = LightTextVariant.Heading,
