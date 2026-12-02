@@ -3,6 +3,8 @@ package com.matthewvlach.music
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.ImageBitmap
@@ -105,21 +107,23 @@ class NowPlayingScreen(host: SealedLightActivity) : MusicScreen(host) {
                     value = track?.let { t -> withContext(Dispatchers.IO) { AlbumArt.load(t) } }
                 }
                 art?.let { cover ->
-                    Image(
-                        bitmap = cover,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .align(Alignment.CenterHorizontally)
-                            .padding(bottom = 1.5f.gridUnitsAsDp())
-                            .fillMaxWidth(0.72f)
-                            .aspectRatio(1f),
-                    )
+                    // The cover takes whatever room is left, so the words and controls below always fit.
+                    Box(
+                        Modifier.weight(1f).fillMaxWidth().padding(bottom = 1.5f.gridUnitsAsDp()),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Image(
+                            bitmap = cover,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true),
+                        )
+                    }
                 }
                 LightText(
                     text = item.metadata.title.ifBlank { track?.title ?: "Untitled" },
                     variant = LightTextVariant.Heading,
-                    maxLines = 3,
+                    maxLines = if (art != null) 2 else 3,
                     overflow = TextOverflow.Ellipsis,
                 )
                 LightText(
