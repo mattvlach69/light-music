@@ -123,7 +123,13 @@ object PhoneSync {
         val token = runCatching { f("sync-token.txt").readText().trim() }.getOrDefault("")
         if (token.isNotEmpty()) c.setRequestProperty("Cookie", "dig=$token")
         if (c.responseCode == 401) { c.disconnect(); throw LockedOut() }
-        if (c.responseCode !in 200..299) { val code = c.responseCode; c.disconnect(); throw IOException("the computer side answered $code") }
+        if (c.responseCode !in 200..299) {
+            val code = c.responseCode
+            val body = try { c.errorStream?.bufferedReader()?.readText() ?: "" } catch (e: Exception) { "" }
+            c.disconnect()
+            val msg = Regex("\"error\"\\s*:\\s*\"([^\"]*)\"").find(body)?.groupValues?.get(1)
+            throw IOException(msg ?: "the computer side answered $code")
+        }
         return c
     }
 
@@ -167,12 +173,13 @@ object PhoneSync {
                 val todo = want.filter { !File(root, it).isFile }
                 var done = 0
                 var failed = 0
+                var why: String? = null
                 for (rel in todo) {
                     _status.value = "Downloading ${done + failed + 1} of ${todo.size}…"
                     try {
                         download("$SITE/api/phone/file?path=" + URLEncoder.encode(rel, "UTF-8").replace("+", "%20"), File(root, rel))
                         done++
-                    } catch (e: LockedOut) { throw e } catch (e: Exception) { failed++ }
+                    } catch (e: LockedOut) { throw e } catch (e: Exception) { failed++; why = e.message }
                     // Keep the manifest current, so a sync cut short never deletes the wrong files.
                     manifest.writeText((had - gone + want.filter { File(root, it).isFile }).joinToString("\n"))
                 }
@@ -181,7 +188,7 @@ object PhoneSync {
                 lastSync = System.currentTimeMillis()
                 f("sync-last.txt").writeText(lastSync.toString())
                 _status.value = when {
-                    failed > 0 -> "Got ${plural(done, "song")}, ${plural(failed, "song")} didn't download. Try again on Wi-Fi."
+                    failed > 0 -> "Got ${plural(done, "song")}, ${plural(failed, "song")} didn't download" + (why?.let { " ($it)" } ?: "") + "."
                     done == 0 && gone.isEmpty() -> "Up to date."
                     else -> listOfNotNull(
                         if (done > 0) "Added ${plural(done, "song")}" else null,
